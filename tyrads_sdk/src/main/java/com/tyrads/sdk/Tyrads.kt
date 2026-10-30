@@ -55,6 +55,7 @@ import android.os.Bundle
 import androidx.core.net.toUri
 import com.tyrads.sdk.acmo.helpers.getFormattedLocaleCode
 import kotlinx.coroutines.tasks.await
+import com.tyrads.sdk.acmo.helpers.BlockedUserHandler
 
 interface TyradsCallback {
     fun onSuccess()
@@ -64,6 +65,11 @@ interface TyradsCallback {
 interface TyradsLoginCallback {
     fun onSuccess(isNewUser: Boolean)
     fun onFailure(error: String)
+}
+
+enum class TyradsFlavors {
+    PRODUCTION,
+    STAGING
 }
 
 @Keep
@@ -87,6 +93,7 @@ class Tyrads private constructor() {
     internal var newUser: Boolean = false
     lateinit var navController: NavHostController
     internal var debugMode: Boolean = false
+    internal var flavor: TyradsFlavors = TyradsFlavors.PRODUCTION
     @Volatile
     private var _currentActivityRef: java.lang.ref.WeakReference<Activity>? = null
     internal var currentActivity: Activity?
@@ -120,8 +127,10 @@ class Tyrads private constructor() {
     private val _privacyAccepted = MutableStateFlow(false)
     val privacyAccepted: StateFlow<Boolean> = _privacyAccepted.asStateFlow()
 
-    private val _isLoggedIn = MutableStateFlow(false)
+    internal val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
+
+    var isBlocked: Boolean = false
 
 
     internal fun initializePrivacyStatus() {
@@ -190,6 +199,7 @@ class Tyrads private constructor() {
         engagementId: String? = null,
         placementId: String? = null,
         config: TyradsConfig = TyradsConfig(),
+        flavors: TyradsFlavors = TyradsFlavors.PRODUCTION,
         debugMode: Boolean = false
     ) = withContext(Dispatchers.Default) {
         this@Tyrads.context = context.applicationContext
@@ -201,6 +211,7 @@ class Tyrads private constructor() {
         this@Tyrads.apiSecret = apiSecret.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("API secret cannot be blank")
         setTyradsConfig(config)
+        this@Tyrads.flavor = flavors
         this@Tyrads.debugMode = debugMode
         preferences = context.getSharedPreferences("tyrads_sdk_prefs", Context.MODE_PRIVATE)
         safePreferences?.edit {
@@ -259,12 +270,13 @@ class Tyrads private constructor() {
         engagementId: String? = null,
         placementId: String? = null,
         config: TyradsConfig = TyradsConfig(),
+        flavors: TyradsFlavors = TyradsFlavors.PRODUCTION,
         debugMode: Boolean = false,
         callback: TyradsCallback
     ) {
         tyradScope.launch {
             try {
-                init(context, apiKey, apiSecret, encryptionKey, engagementId, placementId, config, debugMode)
+                init(context, apiKey, apiSecret, encryptionKey, engagementId, placementId, config, flavors, debugMode)
                 safeCallback { callback.onSuccess() }
             } catch (e: Exception) {
                 log("Exception during init: ${e.message}", Log.ERROR)
@@ -385,6 +397,18 @@ class Tyrads private constructor() {
                     val errorMessage = String(response.data)
                     log("Error: ${error.message}", force = true)
                     log("Server Message: $errorMessage", force = true)
+
+                    val statusCode = response.statusCode
+                    val isBlockedResponse = statusCode == 403 ||
+                        errorMessage.contains("\"errorCode\":\"ES1014\"") ||
+                        errorMessage.contains("\"accessStatus\":\"blocked\"")
+
+                    if (isBlockedResponse) {
+                        val handled = BlockedUserHandler.handle(errorMessage, userId)
+                        if (handled) {
+                            return@withContext true
+                        }
+                    }
                     return@withContext false
                 }
             }
@@ -417,9 +441,11 @@ class Tyrads private constructor() {
         val currentRoute = route ?: ""
         Log.w("bmd", "getWebUri: $currentRoute")
 
+        val webAuthority = if (flavor == TyradsFlavors.STAGING) AcmoConfig.STAGING_WEB_URL else AcmoConfig.WEB_URL
         val builder = Uri.Builder()
             .scheme("https")
-            .authority(AcmoConfig.WEBVIEW_HOST)
+            .authority(webAuthority)
+//            .authority(AcmoConfig.WEBVIEW_HOST)
             .appendQueryParameter(
                 "to",
                 when {
