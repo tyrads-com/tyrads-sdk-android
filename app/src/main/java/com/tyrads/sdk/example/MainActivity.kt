@@ -70,27 +70,53 @@ private val configOptions = listOf(
     "belanda3" to "Belanda 3",
 )
 
-private fun getConfigKeys(selectedConfig: String): ConfigKeys = when (selectedConfig) {
-    "tyrreward" -> ConfigKeys(
-        apiKey = BuildConfig.TYRREWARD_API_KEY,
-        apiSecret = BuildConfig.TYRREWARD_API_SECRET,
-        encKey = BuildConfig.TYRREWARD_ENC_KEY,
-    )
-    "belanda2" -> ConfigKeys(
-        apiKey = BuildConfig.BELANDA2_API_KEY,
-        apiSecret = BuildConfig.BELANDA2_API_SECRET,
-        encKey = BuildConfig.BELANDA2_ENC_KEY,
-    )
-    "belanda3" -> ConfigKeys(
-        apiKey = BuildConfig.BELANDA3_API_KEY,
-        apiSecret = BuildConfig.BELANDA3_API_SECRET,
-        encKey = BuildConfig.BELANDA3_ENC_KEY,
-    )
-    else -> ConfigKeys(
-        apiKey = BuildConfig.BELANDA1_API_KEY,
-        apiSecret = BuildConfig.BELANDA1_API_SECRET,
-        encKey = BuildConfig.BELANDA1_ENC_KEY,
-    )
+private fun getConfigKeys(selectedConfig: String, environment: String = "Production"): ConfigKeys {
+    val isStaging = environment == "Staging"
+    return when (selectedConfig to isStaging) {
+        "tyrreward" to true -> ConfigKeys(
+            apiKey = BuildConfig.TYRREWARD_STAG_API_KEY,
+            apiSecret = BuildConfig.TYRREWARD_STAG_API_SECRET,
+            encKey = BuildConfig.TYRREWARD_STAG_ENC_KEY,
+        )
+        "tyrreward" to false -> ConfigKeys(
+            apiKey = BuildConfig.TYRREWARD_PROD_API_KEY,
+            apiSecret = BuildConfig.TYRREWARD_PROD_API_SECRET,
+            encKey = BuildConfig.TYRREWARD_PROD_ENC_KEY,
+        )
+        "belanda2" to true -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA2_STAG_API_KEY,
+            apiSecret = BuildConfig.BELANDA2_STAG_API_SECRET,
+            encKey = BuildConfig.BELANDA2_STAG_ENC_KEY,
+        )
+        "belanda2" to false -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA2_PROD_API_KEY,
+            apiSecret = BuildConfig.BELANDA2_PROD_API_SECRET,
+            encKey = BuildConfig.BELANDA2_PROD_ENC_KEY,
+        )
+        "belanda3" to true -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA3_STAG_API_KEY,
+            apiSecret = BuildConfig.BELANDA3_STAG_API_SECRET,
+            encKey = BuildConfig.BELANDA3_STAG_ENC_KEY,
+        )
+        "belanda3" to false -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA3_PROD_API_KEY,
+            apiSecret = BuildConfig.BELANDA3_PROD_API_SECRET,
+            encKey = BuildConfig.BELANDA3_PROD_ENC_KEY,
+        )
+        else -> if (isStaging) {
+            ConfigKeys(
+                apiKey = BuildConfig.BELANDA1_STAG_API_KEY,
+                apiSecret = BuildConfig.BELANDA1_STAG_API_SECRET,
+                encKey = BuildConfig.BELANDA1_STAG_ENC_KEY,
+            )
+        } else {
+            ConfigKeys(
+                apiKey = BuildConfig.BELANDA1_PROD_API_KEY,
+                apiSecret = BuildConfig.BELANDA1_PROD_API_SECRET,
+                encKey = BuildConfig.BELANDA1_PROD_ENC_KEY,
+            )
+        }
+    }
 }
 
 private fun getTyradsFlavor(env: String): TyradsFlavors =
@@ -130,7 +156,15 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
         mutableStateOf(sharedPreferences.getString("selectedConfig", DEFAULT_CONFIG) ?: DEFAULT_CONFIG)
     }
 
-    val initialKeys = remember(selectedConfig) { getConfigKeys(selectedConfig) }
+    val environmentOptions = listOf("Production", "Staging")
+    var selectedEnvironment by remember {
+        mutableStateOf(sharedPreferences.getString("selectedEnvironment", "Production") ?: "Production")
+    }
+    var lastInitializedEnvironment by remember { mutableStateOf(selectedEnvironment) }
+
+    val initialKeys = remember(selectedConfig, selectedEnvironment) {
+        getConfigKeys(selectedConfig, selectedEnvironment)
+    }
 
     var apiKeyInput by remember { mutableStateOf(initialKeys.apiKey) }
     var apiSecretInput by remember { mutableStateOf(initialKeys.apiSecret) }
@@ -167,12 +201,6 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
     val skipOnboardingOptions = listOf("Hide", "Show")
     var selectedSkipOnboardingOption by remember { mutableStateOf(skipOnboardingOptions[0]) }
 
-    val environmentOptions = listOf("Production", "Staging")
-    var selectedEnvironment by remember {
-        mutableStateOf(sharedPreferences.getString("selectedEnvironment", "Production") ?: "Production")
-    }
-    var lastInitializedEnvironment by remember { mutableStateOf(selectedEnvironment) }
-
     LaunchedEffect(selectedOption, selectedEnvironment) {
         Tyrads.getInstance().init(
             context,
@@ -192,10 +220,11 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
         val success = Tyrads.getInstance().loginUser(userID = userIdInput.ifBlank { DEFAULT_USER_ID })
         loggedIn = success
         lastInitializedUserId = userIdInput
+        lastInitializedEnvironment = selectedEnvironment
     }
 
     fun onConfigChange(newConfig: String) {
-        val newKeys = getConfigKeys(newConfig)
+        val newKeys = getConfigKeys(newConfig, selectedEnvironment)
         selectedConfig = newConfig
         apiKeyInput = newKeys.apiKey
         apiSecretInput = newKeys.apiSecret
@@ -365,7 +394,11 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
             EnvironmentDropdown(
                 selectedEnvironment = selectedEnvironment,
                 onEnvironmentSelected = { newEnv ->
+                    val newKeys = getConfigKeys(selectedConfig, newEnv)
                     selectedEnvironment = newEnv
+                    apiKeyInput = newKeys.apiKey
+                    apiSecretInput = newKeys.apiSecret
+                    encryptionKey = newKeys.encKey
                     sharedPreferences.edit { putString("selectedEnvironment", newEnv) }
                 },
             )
