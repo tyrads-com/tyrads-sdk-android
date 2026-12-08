@@ -68,6 +68,7 @@ class AcmoApp : ComponentActivity() {
 
                 val initPath = when {
                     tyrads.tyradsConfig.skipInitialPages -> "webview"
+                    tyrads.isBlocked -> "webview"
 
                     privacyAccepted && !isUsagePermissionGranted -> "usage-permissions"
                     privacyAccepted -> "webview"

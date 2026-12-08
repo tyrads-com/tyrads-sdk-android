@@ -66,11 +66,7 @@ fun TopOffers(
     }
 
     if (uiState.error != null && uiState.cachedHotOffers.isEmpty()) {
-        Text(
-            text = "Error: ${uiState.error}",
-            color = RedColor,
-            modifier = Modifier.padding(errorPadding)
-        )
+        EmptyOffersView(localizationService = localizationService)
         return
     }
 

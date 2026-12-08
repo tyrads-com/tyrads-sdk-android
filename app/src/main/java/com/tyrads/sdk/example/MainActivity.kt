@@ -1,6 +1,5 @@
 package com.tyrads.sdk.example
 
-import android.content.ClipData
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
@@ -28,8 +27,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -51,17 +48,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tyrads.sdk.Tyrads
+import com.tyrads.sdk.TyradsFlavors
 import com.tyrads.sdk.acmo.modules.input_models.TyradsConfig
-import com.tyrads.sdk.acmo.modules.input_models.TyradsUpdateUserInfo
-import com.google.gson.Gson
 import com.tyrads.sdk.example.ui.theme.TyradsSdkTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.core.content.edit
-import com.tyrads.sdk.TyradsUserInfo
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+
 
 private const val DEFAULT_USER_ID = "acmo_user_01"
 private const val DEFAULT_CONFIG = "belanda1"
@@ -74,28 +70,57 @@ private val configOptions = listOf(
     "belanda3" to "Belanda 3",
 )
 
-private fun getConfigKeys(selectedConfig: String): ConfigKeys = when (selectedConfig) {
-    "tyrreward" -> ConfigKeys(
-        apiKey = BuildConfig.TYRREWARD_API_KEY,
-        apiSecret = BuildConfig.TYRREWARD_API_SECRET,
-        encKey = BuildConfig.TYRREWARD_ENC_KEY,
-    )
-    "belanda2" -> ConfigKeys(
-        apiKey = BuildConfig.BELANDA2_API_KEY,
-        apiSecret = BuildConfig.BELANDA2_API_SECRET,
-        encKey = BuildConfig.BELANDA2_ENC_KEY,
-    )
-    "belanda3" -> ConfigKeys(
-        apiKey = BuildConfig.BELANDA3_API_KEY,
-        apiSecret = BuildConfig.BELANDA3_API_SECRET,
-        encKey = BuildConfig.BELANDA3_ENC_KEY,
-    )
-    else -> ConfigKeys(
-        apiKey = BuildConfig.BELANDA1_API_KEY,
-        apiSecret = BuildConfig.BELANDA1_API_SECRET,
-        encKey = BuildConfig.BELANDA1_ENC_KEY,
-    )
+private fun getConfigKeys(selectedConfig: String, environment: String = "Production"): ConfigKeys {
+    val isStaging = environment == "Staging"
+    return when (selectedConfig to isStaging) {
+        "tyrreward" to true -> ConfigKeys(
+            apiKey = BuildConfig.TYRREWARD_STAG_API_KEY,
+            apiSecret = BuildConfig.TYRREWARD_STAG_API_SECRET,
+            encKey = BuildConfig.TYRREWARD_STAG_ENC_KEY,
+        )
+        "tyrreward" to false -> ConfigKeys(
+            apiKey = BuildConfig.TYRREWARD_PROD_API_KEY,
+            apiSecret = BuildConfig.TYRREWARD_PROD_API_SECRET,
+            encKey = BuildConfig.TYRREWARD_PROD_ENC_KEY,
+        )
+        "belanda2" to true -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA2_STAG_API_KEY,
+            apiSecret = BuildConfig.BELANDA2_STAG_API_SECRET,
+            encKey = BuildConfig.BELANDA2_STAG_ENC_KEY,
+        )
+        "belanda2" to false -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA2_PROD_API_KEY,
+            apiSecret = BuildConfig.BELANDA2_PROD_API_SECRET,
+            encKey = BuildConfig.BELANDA2_PROD_ENC_KEY,
+        )
+        "belanda3" to true -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA3_STAG_API_KEY,
+            apiSecret = BuildConfig.BELANDA3_STAG_API_SECRET,
+            encKey = BuildConfig.BELANDA3_STAG_ENC_KEY,
+        )
+        "belanda3" to false -> ConfigKeys(
+            apiKey = BuildConfig.BELANDA3_PROD_API_KEY,
+            apiSecret = BuildConfig.BELANDA3_PROD_API_SECRET,
+            encKey = BuildConfig.BELANDA3_PROD_ENC_KEY,
+        )
+        else -> if (isStaging) {
+            ConfigKeys(
+                apiKey = BuildConfig.BELANDA1_STAG_API_KEY,
+                apiSecret = BuildConfig.BELANDA1_STAG_API_SECRET,
+                encKey = BuildConfig.BELANDA1_STAG_ENC_KEY,
+            )
+        } else {
+            ConfigKeys(
+                apiKey = BuildConfig.BELANDA1_PROD_API_KEY,
+                apiSecret = BuildConfig.BELANDA1_PROD_API_SECRET,
+                encKey = BuildConfig.BELANDA1_PROD_ENC_KEY,
+            )
+        }
+    }
 }
+
+private fun getTyradsFlavor(env: String): TyradsFlavors =
+    if (env == "Staging") TyradsFlavors.STAGING else TyradsFlavors.PRODUCTION
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,7 +156,15 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
         mutableStateOf(sharedPreferences.getString("selectedConfig", DEFAULT_CONFIG) ?: DEFAULT_CONFIG)
     }
 
-    val initialKeys = remember(selectedConfig) { getConfigKeys(selectedConfig) }
+    val environmentOptions = listOf("Production", "Staging")
+    var selectedEnvironment by remember {
+        mutableStateOf(sharedPreferences.getString("selectedEnvironment", "Production") ?: "Production")
+    }
+    var lastInitializedEnvironment by remember { mutableStateOf(selectedEnvironment) }
+
+    val initialKeys = remember(selectedConfig, selectedEnvironment) {
+        getConfigKeys(selectedConfig, selectedEnvironment)
+    }
 
     var apiKeyInput by remember { mutableStateOf(initialKeys.apiKey) }
     var apiSecretInput by remember { mutableStateOf(initialKeys.apiSecret) }
@@ -147,14 +180,11 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
     }
 
     var loggedIn by remember { mutableStateOf(false) }
-    var updateUserInfoJson by remember { mutableStateOf("{\n  \"email\": \"user@example.com\",\n  \"phoneNumber\": \"1234567890\",\n  \"age\": 25,\n  \"gender\": 1\n}") }
-    var isUpdatingAccount by remember { mutableStateOf(false) }
     var lastInitializedUserId by remember { mutableStateOf(userIdInput) }
     var lastInitializedPlacementId by remember { mutableStateOf(placementId) }
     var lastInitializedEngagementId by remember { mutableStateOf(engagementId) }
     var widgetReloadKey by remember { mutableIntStateOf(0) }
 
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     val options = listOf("Show", "Hide")
@@ -171,8 +201,7 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
     val skipOnboardingOptions = listOf("Hide", "Show")
     var selectedSkipOnboardingOption by remember { mutableStateOf(skipOnboardingOptions[0]) }
 
-
-    LaunchedEffect(selectedOption) {
+    LaunchedEffect(selectedOption, selectedEnvironment) {
         Tyrads.getInstance().init(
             context,
             apiKey = apiKeyInput.ifBlank { initialKeys.apiKey },
@@ -186,14 +215,16 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
                 defaultAge = defaultAgeInput.toIntOrNull(),
                 enableSkipOnboarding = selectedSkipOnboardingOption == skipOnboardingOptions[1],
             ),
+            flavors = getTyradsFlavor(selectedEnvironment),
         )
         val success = Tyrads.getInstance().loginUser(userID = userIdInput.ifBlank { DEFAULT_USER_ID })
         loggedIn = success
         lastInitializedUserId = userIdInput
+        lastInitializedEnvironment = selectedEnvironment
     }
 
     fun onConfigChange(newConfig: String) {
-        val newKeys = getConfigKeys(newConfig)
+        val newKeys = getConfigKeys(newConfig, selectedEnvironment)
         selectedConfig = newConfig
         apiKeyInput = newKeys.apiKey
         apiSecretInput = newKeys.apiSecret
@@ -215,6 +246,7 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
                     defaultAge = defaultAgeInput.toIntOrNull(),
                     enableSkipOnboarding = selectedSkipOnboardingOption == skipOnboardingOptions[1],
                 ),
+                flavors = getTyradsFlavor(selectedEnvironment),
             )
             val success = Tyrads.getInstance().loginUser(userID = userIdInput.ifBlank { DEFAULT_USER_ID })
             if (success) {
@@ -231,6 +263,7 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
                 || selectedOption != lastSelectedOption
                 || selectedUserInfoOption != lastSelectedUserInfoOption
                 || defaultAgeInput != lastDefaultAgeInput
+                || selectedEnvironment != lastInitializedEnvironment
 
         if (!needsReinit) {
             scope.launch {
@@ -264,6 +297,7 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
                     defaultAge = defaultAgeInput.toIntOrNull(),
                     enableSkipOnboarding = selectedSkipOnboardingOption == skipOnboardingOptions[1],
                 ),
+                flavors = getTyradsFlavor(selectedEnvironment),
                 debugMode = false,
             )
 
@@ -277,6 +311,7 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
             lastSelectedOption = selectedOption
             lastSelectedUserInfoOption = selectedUserInfoOption
             lastDefaultAgeInput = defaultAgeInput
+            lastInitializedEnvironment = selectedEnvironment
             widgetReloadKey++
         }
     }
@@ -356,6 +391,20 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            EnvironmentDropdown(
+                selectedEnvironment = selectedEnvironment,
+                onEnvironmentSelected = { newEnv ->
+                    val newKeys = getConfigKeys(selectedConfig, newEnv)
+                    selectedEnvironment = newEnv
+                    apiKeyInput = newKeys.apiKey
+                    apiSecretInput = newKeys.apiSecret
+                    encryptionKey = newKeys.encKey
+                    sharedPreferences.edit { putString("selectedEnvironment", newEnv) }
+                },
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             TextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = apiKeyInput,
@@ -405,66 +454,22 @@ fun Greeting(modifier: Modifier = Modifier, onReload: () -> Unit = {}) {
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            TextField(
-                modifier = Modifier.fillMaxWidth().height(120.dp),
-                value = updateUserInfoJson,
-                onValueChange = { updateUserInfoJson = it },
-                label = { Text("Update User Info JSON") },
-                maxLines = 5,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 8.dp)
+            Button(
+                onClick = { handleButtonClick() },
+                modifier = Modifier.padding(8.dp),
             ) {
-                Button(
-                    onClick = { handleButtonClick() },
-                    modifier = Modifier.padding(8.dp),
-                ) {
-                    if (isLoadingOffers) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(text = "Show Offers")
+                if (isLoadingOffers) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
-                Button(
-                    onClick = {
-                        scope.launch {
-                            isUpdatingAccount = true
-                            try {
-                                val info = Gson().fromJson(updateUserInfoJson, TyradsUpdateUserInfo::class.java)
-                                val success = Tyrads.getInstance().updateUserAccount(info)
-                                isUpdatingAccount = false
-                                snackbarHostState.showSnackbar(if (success) "Account Updated!" else "Update Failed")
-                            } catch (e: Exception) {
-                                isUpdatingAccount = false
-                                snackbarHostState.showSnackbar("Invalid JSON: ${e.message}")
-                            }
-                        }
-                    },
-                    modifier = Modifier.padding(8.dp),
-                ) {
-                    if (isUpdatingAccount) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text("Update Account")
-                }
+                Text(text = "Show Offers")
             }
             }
         }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }
 
@@ -649,5 +654,63 @@ fun SkipOnboardingDropdown(
 fun GreetingPreview() {
     TyradsSdkTheme {
         Greeting()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EnvironmentDropdown(
+    selectedEnvironment: String,
+    onEnvironmentSelected: (String) -> Unit,
+) {
+    val environments = listOf("Production", "Staging")
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Select Environment:",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF333333),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded },
+        ) {
+            TextField(
+                readOnly = true,
+                value = selectedEnvironment,
+                onValueChange = {},
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+            )
+
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                environments.forEach { env ->
+                    DropdownMenuItem(
+                        text = { Text(env) },
+                        onClick = {
+                            onEnvironmentSelected(env)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "API: ${if (selectedEnvironment == "Staging") "Staging" else "Production"}",
+            fontSize = 12.sp,
+            fontStyle = FontStyle.Italic,
+            color = Color(0xFF666666),
+        )
     }
 }

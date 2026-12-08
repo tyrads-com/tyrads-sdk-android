@@ -21,14 +21,23 @@ android {
         applicationId = "com.tyrads.sdk.example"
         minSdk = 24
         targetSdk = 35
-        versionCode = 33
-        versionName = "4.13"
+        versionCode = 35
+        versionName = "4.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
 
+        val configs = listOf("TYRREWARD", "BELANDA1", "BELANDA2", "BELANDA3")
+        val envs = listOf("PROD", "STAG")
+        for (cfg in configs) {
+            for (env in envs) {
+                buildConfigField("String", "${cfg}_${env}_API_KEY", "\"${localProperties.getProperty("ANDROID_${cfg}_${env}_SDK_KEY", "")}\"")
+                buildConfigField("String", "${cfg}_${env}_API_SECRET", "\"${localProperties.getProperty("ANDROID_${cfg}_${env}_SDK_SECRET", "")}\"")
+                buildConfigField("String", "${cfg}_${env}_ENC_KEY", "\"${localProperties.getProperty("ANDROID_${cfg}_${env}_SDK_ENC_KEY", "")}\"")
+            }
+        }
     }
     buildFeatures {
         buildConfig = true // Add this line to enable BuildConfig
@@ -36,22 +45,6 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "TYRREWARD_API_KEY",    "\"${localProperties.getProperty("ANDROID_TYRREWARD_SDK_KEY")}\"")
-            buildConfigField("String", "TYRREWARD_API_SECRET", "\"${localProperties.getProperty("ANDROID_TYRREWARD_SDK_SECRET")}\"")
-            buildConfigField("String", "TYRREWARD_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_TYRREWARD_SDK_ENC_KEY")}\"")
-
-            buildConfigField("String", "BELANDA1_API_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA1_TYRADS_SDK_KEY")}\"")
-            buildConfigField("String", "BELANDA1_API_SECRET", "\"${localProperties.getProperty("ANDROID_BELANDA1_TYRADS_SDK_SECRET")}\"")
-            buildConfigField("String", "BELANDA1_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA1_TYRADS_SDK_ENC_KEY")}\"")
-
-            buildConfigField("String", "BELANDA2_API_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA2_TYRADS_SDK_KEY")}\"")
-            buildConfigField("String", "BELANDA2_API_SECRET", "\"${localProperties.getProperty("ANDROID_BELANDA2_TYRADS_SDK_SECRET")}\"")
-            buildConfigField("String", "BELANDA2_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA2_TYRADS_SDK_ENC_KEY")}\"")
-
-            buildConfigField("String", "BELANDA3_API_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA3_TYRADS_SDK_KEY")}\"")
-            buildConfigField("String", "BELANDA3_API_SECRET", "\"${localProperties.getProperty("ANDROID_BELANDA3_TYRADS_SDK_SECRET")}\"")
-            buildConfigField("String", "BELANDA3_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA3_TYRADS_SDK_ENC_KEY")}\"")
-
         }
         release {
             isMinifyEnabled = true
@@ -59,22 +52,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "TYRREWARD_API_KEY",    "\"${localProperties.getProperty("ANDROID_TYRREWARD_SDK_KEY")}\"")
-            buildConfigField("String", "TYRREWARD_API_SECRET", "\"${localProperties.getProperty("ANDROID_TYRREWARD_SDK_SECRET")}\"")
-            buildConfigField("String", "TYRREWARD_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_TYRREWARD_SDK_ENC_KEY")}\"")
-
-            buildConfigField("String", "BELANDA1_API_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA1_TYRADS_SDK_KEY")}\"")
-            buildConfigField("String", "BELANDA1_API_SECRET", "\"${localProperties.getProperty("ANDROID_BELANDA1_TYRADS_SDK_SECRET")}\"")
-            buildConfigField("String", "BELANDA1_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA1_TYRADS_SDK_ENC_KEY")}\"")
-
-            buildConfigField("String", "BELANDA2_API_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA2_TYRADS_SDK_KEY")}\"")
-            buildConfigField("String", "BELANDA2_API_SECRET", "\"${localProperties.getProperty("ANDROID_BELANDA2_TYRADS_SDK_SECRET")}\"")
-            buildConfigField("String", "BELANDA2_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA2_TYRADS_SDK_ENC_KEY")}\"")
-
-            buildConfigField("String", "BELANDA3_API_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA3_TYRADS_SDK_KEY")}\"")
-            buildConfigField("String", "BELANDA3_API_SECRET", "\"${localProperties.getProperty("ANDROID_BELANDA3_TYRADS_SDK_SECRET")}\"")
-            buildConfigField("String", "BELANDA3_ENC_KEY",    "\"${localProperties.getProperty("ANDROID_BELANDA3_TYRADS_SDK_ENC_KEY")}\"")
-
             signingConfig = signingConfigs.getByName("debug")
         }
     }
