@@ -2,14 +2,18 @@ import android.graphics.Color
 
 object AcmoConfig {
     const val API_VERSION = "4.0";
-    const val BUILD_VERSION = "4";
+    const val BUILD_VERSION = "6";
     const val AV = "4";
 
-    const val SDK_VERSION = "4.0.0-$BUILD_VERSION";
+    const val SDK_VERSION = "4.0.1-$BUILD_VERSION";
     const val SDK_PLATFORM = "Android";
     const val BASE_URL = "https://api.tyrads.com/v$API_VERSION/";
+    const val STAGING_BASE_URL = "https://api.stage.tyrads.com/v$API_VERSION/";
     const val TAG = "TyrAds SDK"
     const val WEBVIEW_HOST = "v4.sdk.tyrads.com"
+
+    const val WEB_URL = "v4.sdk.tyrads.com"
+    const val STAGING_WEB_URL = "staging.tyr-sdk-webapp-monorepo-v4.pages.dev"
 
     val PRIMARY_COLOR = Color.rgb(0, 36, 51)
     val PRIMARY_COLOR_LIGHT = Color.rgb(153, 145, 145)

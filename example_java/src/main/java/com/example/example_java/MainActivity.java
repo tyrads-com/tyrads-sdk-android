@@ -85,6 +85,7 @@ public class MainActivity extends AppCompatActivity {
                 "",
                 null, // placementId
                 new TyradsConfig(),
+                com.tyrads.sdk.TyradsFlavors.PRODUCTION,
                 true, // debug mode
                 new TyradsCallback() {
                     @Override
@@ -151,6 +152,7 @@ public class MainActivity extends AppCompatActivity {
                 engagementId,
                 null, // placementId
                 new TyradsConfig(),
+                com.tyrads.sdk.TyradsFlavors.PRODUCTION,
                 false,
                 new TyradsCallback() {
                     @Override
